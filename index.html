@@ -7,6 +7,7 @@
 <title>LUCKY SEAT</title>
 <style>
 * { box-sizing: border-box; }
+
 body {
   margin: 0;
   padding: 22px 16px;
@@ -15,7 +16,12 @@ body {
   font-family: sans-serif;
   text-align: center;
 }
-h1 { letter-spacing: 4px; font-size: 28px; }
+
+h1 {
+  letter-spacing: 4px;
+  font-size: 28px;
+}
+
 #result {
   margin: 30px auto;
   font-size: 100px;
@@ -23,6 +29,7 @@ h1 { letter-spacing: 4px; font-size: 28px; }
   color: #e4b94f;
   min-height: 120px;
 }
+
 button {
   border: 0;
   border-radius: 14px;
@@ -32,8 +39,16 @@ button {
   background: #e4b94f;
   color: #17243b;
 }
-button:disabled { opacity: .4; }
-#status { margin: 18px 0; color: #e4b94f; }
+
+button:disabled {
+  opacity: .4;
+}
+
+#status {
+  margin: 18px 0;
+  color: #e4b94f;
+}
+
 #roster {
   margin: 30px auto;
   max-width: 420px;
@@ -42,7 +57,12 @@ button:disabled { opacity: .4; }
   border-radius: 12px;
   padding: 16px;
 }
-#roster h2 { text-align: center; font-size: 18px; }
+
+#roster h2 {
+  text-align: center;
+  font-size: 18px;
+}
+
 .person {
   display: flex;
   justify-content: space-between;
@@ -50,7 +70,17 @@ button:disabled { opacity: .4; }
   padding: 10px 4px;
   border-bottom: 1px solid #40516b;
 }
-.person input { width: 22px; height: 22px; }
+
+.person input {
+  width: 22px;
+  height: 22px;
+}
+
+.person.completed span {
+  text-decoration: line-through;
+  opacity: .5;
+}
+
 #history {
   margin: 20px auto;
   font-size: 20px;
@@ -58,13 +88,16 @@ button:disabled { opacity: .4; }
 }
 </style>
 </head>
+
 <body>
 
 <h1>LUCKY SEAT</h1>
 
 <div id="result">?</div>
+
 <button id="drawButton" onclick="draw()">抽選する</button>
-<div id="status">名簿で出席者をチェックしてください</div>
+
+<div id="status">受付した参加者をチェックしてください</div>
 
 <div id="history"></div>
 
@@ -74,7 +107,8 @@ button:disabled { opacity: .4; }
 </div>
 
 <script>
-// 仮名。役員は officer:true
+
+// 仮名。役員判定は内部処理のみ
 const people = [
   {name:"佐藤（役員）", officer:true},
   {name:"鈴木", officer:false},
@@ -92,82 +126,153 @@ const people = [
   {name:"松本", officer:false}
 ];
 
-let participants = [];
+// 抽選済みの席番号
 let drawn = [];
-let currentIndex = 0;
-let started = false;
+
+// 抽選済みの参加者番号
+let drawnPeople = [];
+
+// 現在チェックされた抽選対象者
+let currentPersonIndex = null;
 
 const members = document.getElementById("members");
 
-people.forEach((p,i) => {
+// 名簿作成
+people.forEach((p, i) => {
+
   const row = document.createElement("label");
   row.className = "person";
-  row.innerHTML = `<span>${p.name}</span>
-    <input type="checkbox" data-index="${i}">`;
+
+  row.innerHTML = `
+    <span>${p.name}</span>
+    <input type="checkbox" data-index="${i}">
+  `;
+
+  const checkbox = row.querySelector("input");
+
+  checkbox.addEventListener("change", () => {
+
+    if (!checkbox.checked) {
+      if (currentPersonIndex === i) {
+        currentPersonIndex = null;
+      }
+      return;
+    }
+
+    // 抽選済みの人は対象にしない
+    if (drawnPeople.includes(i)) {
+      checkbox.checked = false;
+      document.getElementById("status").textContent =
+        "この参加者は抽選済みです";
+      return;
+    }
+
+    // 最後にチェックした人を抽選対象にする
+    currentPersonIndex = i;
+
+    document.getElementById("status").textContent =
+      p.name + " さんが抽選対象です";
+  });
+
   members.appendChild(row);
 });
 
 function shuffle(a) {
   const b = [...a];
-  for(let i=b.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [b[i],b[j]]=[b[j],b[i]];
+
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
   }
+
   return b;
 }
 
 function draw() {
-  if(!started){
-    participants = [...document.querySelectorAll(
-      '#members input:checked'
-    )].map(el=>people[Number(el.dataset.index)]);
 
-    if(participants.length !== 14){
-      document.getElementById("status").textContent =
-        "出席者は14名にしてください";
-      return;
-    }
-    if(participants.filter(p=>p.officer).length !== 2){
-      document.getElementById("status").textContent =
-        "役員を2名設定してください";
-      return;
-    }
-    started = true;
-    document.querySelectorAll('#members input').forEach(el=>{
-      el.disabled = true;
-    });
+  const status = document.getElementById("status");
+
+  // 抽選対象者の確認
+  if (currentPersonIndex === null) {
+    status.textContent =
+      "受付した参加者をチェックしてください";
+    return;
   }
 
-  if(currentIndex >= participants.length) return;
+  const personIndex = currentPersonIndex;
+  const person = people[personIndex];
 
-  const person = participants[currentIndex];
+  // 重複抽選防止
+  if (drawnPeople.includes(personIndex)) {
+    status.textContent = "この参加者は抽選済みです";
+    currentPersonIndex = null;
+    return;
+  }
+
   let available;
 
-  if(person.officer){
-    available = [1,5].filter(n=>!drawn.includes(n));
+  // 役員は1番・5番から抽選
+  if (person.officer) {
+
+    available = [1, 5].filter(n => !drawn.includes(n));
+
   } else {
-    available = Array.from({length:14},(_,i)=>i+1)
-      .filter(n=>n!==1 && n!==5 && !drawn.includes(n));
+
+    // 一般参加者は1番・5番を除外
+    available = Array.from(
+      {length:14},
+      (_, i) => i + 1
+    ).filter(n =>
+      n !== 1 &&
+      n !== 5 &&
+      !drawn.includes(n)
+    );
+
   }
 
+  if (available.length === 0) {
+    status.textContent = "抽選できる席番号がありません";
+    return;
+  }
+
+  // 抽選
   const number = shuffle(available)[0];
+
   drawn.push(number);
+  drawnPeople.push(personIndex);
 
+  // 結果表示
   document.getElementById("result").textContent = number;
-  currentIndex++;
 
-  document.getElementById("status").textContent =
-    currentIndex === participants.length
-    ? "全員の抽選が終了しました！"
-    : "次の参加者にスマホを渡してください";
+  // 名簿に横線を表示
+  const checkbox = document.querySelector(
+    `#members input[data-index="${personIndex}"]`
+  );
 
+  checkbox.closest(".person").classList.add("completed");
+
+  // 今回の抽選対象を解除
+  // チェック自体は残す
+  currentPersonIndex = null;
+
+  // 抽選状況
   document.getElementById("history").textContent =
-    "抽選済み：" + drawn.length + " / 14";
+    "抽選済み：" + drawn.length + "人";
 
-  if(currentIndex === participants.length){
+  if (drawn.length === 14) {
+
+    status.textContent = "全席の抽選が終了しました！";
     document.getElementById("drawButton").disabled = true;
+
+  } else {
+
+    status.textContent =
+      "次の参加者をチェックしてください";
+
   }
 }
+
 </script>
+
 </body>
 </html>
