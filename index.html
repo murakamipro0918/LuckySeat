@@ -281,23 +281,21 @@ function draw() {
 
   function roll() {
 
-    // アニメーション中は常に1～14
-    result.textContent =
-      Math.floor(Math.random() * 14) + 1;
+  result.textContent =
+    Math.floor(Math.random() * 14) + 1;
 
-    count++;
+  count++;
 
-    // 約1.5秒で減速停止
-    if (count < 6) {
-      setTimeout(roll, 40);
-    } else if (count < 10) {
-      setTimeout(roll, 70);
-    } else if (count < 13) {
-      setTimeout(roll, 120);
-    } else {
-      finish();
-    }
+  if (count < 10) {
+    setTimeout(roll, 100);
+  } else if (count < 16) {
+    setTimeout(roll, 150);
+  } else if (count < 19) {
+    setTimeout(roll, 200);
+  } else {
+    finish();
   }
+}
 
   function finish() {
 
