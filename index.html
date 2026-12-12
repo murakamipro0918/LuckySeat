@@ -1,3 +1,54 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUCKY SEAT</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 22px 16px;
+  background: #101c32;
+  color: #fff;
+  font-family: sans-serif;
+  text-align: center;
+}
+
+h1 {
+  letter-spacing: 4px;
+  font-size: 28px;
+}
+
+#result {
+  margin: 30px auto;
+  font-size: 100px;
+  font-weight: bold;
+  color: #e4b94f;
+  min-height: 120px;
+}
+
+#result.rolling {
+  animation: pulse .12s infinite alternate;
+}
+
+#result.stopped {
+  animation: finish .45s ease-out;
+}
+
+@keyframes pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
+}
+
+@keyframes finish {
+  0% { transform: scale(1.5); }
+  60% { transform: scale(.9); }
+  100% { transform: scale(1); }
+}
+
 button {
   border: 0;
   border-radius: 14px;
@@ -8,9 +59,14 @@ button {
   color: #17243b;
 }
 
-button:disabled { opacity: .4; }
+button:disabled {
+  opacity: .4;
+}
 
-#status { margin: 18px 0; color: #e4b94f; }
+#status {
+  margin: 18px 0;
+  color: #e4b94f;
+}
 
 #roster {
   margin: 30px auto;
@@ -21,7 +77,10 @@ button:disabled { opacity: .4; }
   padding: 16px;
 }
 
-#roster h2 { text-align: center; font-size: 18px; }
+#roster h2 {
+  text-align: center;
+  font-size: 18px;
+}
 
 .person {
   display: flex;
@@ -31,7 +90,10 @@ button:disabled { opacity: .4; }
   border-bottom: 1px solid #40516b;
 }
 
-.person input { width: 22px; height: 22px; }
+.person input {
+  width: 22px;
+  height: 22px;
+}
 
 .person.completed span {
   text-decoration: line-through;
@@ -51,7 +113,9 @@ button:disabled { opacity: .4; }
 <h1>LUCKY SEAT</h1>
 
 <div id="result">?</div>
+
 <button id="drawButton" onclick="draw()">抽選する</button>
+
 <div id="status">受付した参加者をチェックしてください</div>
 
 <div id="history"></div>
@@ -82,9 +146,8 @@ const people = [
 
 let drawnNumbers = [];
 let drawnPeople = [];
-
-// 最後にチェックした人の番号
-let currentPersonIndex = null;
+let lastCheckedIndex = null;
+let animating = false;
 
 const members = document.getElementById("members");
 
@@ -103,9 +166,14 @@ people.forEach((person, index) => {
 
   checkbox.addEventListener("change", function() {
 
+    if (animating) {
+      this.checked = false;
+      return;
+    }
+
     if (!this.checked) {
-      if (currentPersonIndex === index) {
-        currentPersonIndex = null;
+      if (lastCheckedIndex === index) {
+        lastCheckedIndex = null;
       }
       return;
     }
@@ -117,11 +185,10 @@ people.forEach((person, index) => {
       return;
     }
 
-    // チェックした本人を次の抽選対象にする
-    currentPersonIndex = index;
+    lastCheckedIndex = index;
 
     document.getElementById("status").textContent =
-      person.name + " さんが抽選対象です";
+      "抽選対象者を確認しました";
 
   });
 
@@ -146,20 +213,23 @@ function shuffle(array) {
 function draw() {
 
   const status = document.getElementById("status");
+  const button = document.getElementById("drawButton");
+  const result = document.getElementById("result");
 
-  // 受付で最後にチェックした人を取得
-  if (currentPersonIndex === null) {
+  if (animating) return;
+
+  if (lastCheckedIndex === null) {
     status.textContent =
-      "受付した参加者を1人チェックしてください";
+      "受付した参加者をチェックしてください";
     return;
   }
 
-  const index = currentPersonIndex;
+  const index = lastCheckedIndex;
   const person = people[index];
 
   if (drawnPeople.includes(index)) {
     status.textContent = "この参加者は抽選済みです";
-    currentPersonIndex = null;
+    lastCheckedIndex = null;
     return;
   }
 
@@ -169,7 +239,7 @@ function draw() {
   if (person.officer) {
 
     available = [1, 5].filter(
-      number => !drawnNumbers.includes(number)
+      n => !drawnNumbers.includes(n)
     );
 
   } else {
@@ -178,10 +248,10 @@ function draw() {
     available = Array.from(
       {length: 14},
       (_, i) => i + 1
-    ).filter(number =>
-      number !== 1 &&
-      number !== 5 &&
-      !drawnNumbers.includes(number)
+    ).filter(n =>
+      n !== 1 &&
+      n !== 5 &&
+      !drawnNumbers.includes(n)
     );
 
   }
@@ -191,39 +261,83 @@ function draw() {
     return;
   }
 
-  // 抽選実行
+  // 当選番号を先に決定
   const number = shuffle(available)[0];
 
-  drawnNumbers.push(number);
-  drawnPeople.push(index);
+  // アニメーション開始
+  animating = true;
+  button.disabled = true;
+  status.textContent = "抽選中・・・";
 
-  // 結果表示
-  document.getElementById("result").textContent = number;
+  result.classList.remove("stopped");
+  result.classList.add("rolling");
 
-  // 抽選済みの人に横線
-  const checkbox = document.querySelector(
-    `#members input[data-index="${index}"]`
-  );
+  let count = 0;
 
-  checkbox.closest(".person").classList.add("completed");
+  function roll() {
 
-  // チェックは残す。次の人のチェックを待つ
-  currentPersonIndex = null;
+    // アニメーション中は常に1～14
+    result.textContent =
+      Math.floor(Math.random() * 14) + 1;
 
-  document.getElementById("history").textContent =
-    "抽選済み：" + drawnPeople.length + "人";
+    count++;
 
-  if (drawnNumbers.length === 14) {
-    status.textContent = "全席の抽選が終了しました！";
-    document.getElementById("drawButton").disabled = true;
-  } else {
-    status.textContent =
-      "次の参加者をチェックしてください";
+    // 約1.5秒で減速停止
+    if (count < 6) {
+      setTimeout(roll, 40);
+    } else if (count < 10) {
+      setTimeout(roll, 70);
+    } else if (count < 13) {
+      setTimeout(roll, 120);
+    } else {
+      finish();
+    }
   }
 
+  function finish() {
+
+    // 確定した抽選番号を表示
+    result.textContent = number;
+
+    result.classList.remove("rolling");
+    result.classList.add("stopped");
+
+    drawnNumbers.push(number);
+    drawnPeople.push(index);
+
+    // 抽選済みの人に横線
+    const checkbox = document.querySelector(
+      '#members input[data-index="' + index + '"]'
+    );
+
+    checkbox.closest(".person").classList.add("completed");
+
+    // チェックは残す
+    lastCheckedIndex = null;
+
+    document.getElementById("history").textContent =
+      "抽選済み：" + drawnPeople.length + "人";
+
+    animating = false;
+
+    if (drawnNumbers.length === 14) {
+
+      status.textContent = "全席の抽選が終了しました！";
+      button.disabled = true;
+
+    } else {
+
+      status.textContent =
+        "次の参加者をチェックしてください";
+
+      button.disabled = false;
+
+    }
+  }
+
+  roll();
 }
 
 </script>
-
 </body>
 </html>
