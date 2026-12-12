@@ -76,20 +76,20 @@ button:disabled { opacity: .4; }
 <script>
 // 仮名。役員は officer:true
 const people = [
-  {name:"参加者1", officer:true},
-  {name:"参加者2", officer:true},
-  {name:"参加者3", officer:false},
-  {name:"参加者4", officer:false},
-  {name:"参加者5", officer:false},
-  {name:"参加者6", officer:false},
-  {name:"参加者7", officer:false},
-  {name:"参加者8", officer:false},
-  {name:"参加者9", officer:false},
-  {name:"参加者10", officer:false},
-  {name:"参加者11", officer:false},
-  {name:"参加者12", officer:false},
-  {name:"参加者13", officer:false},
-  {name:"参加者14", officer:false}
+  {name:"佐藤（役員）", officer:true},
+  {name:"鈴木", officer:false},
+  {name:"高橋", officer:false},
+  {name:"田中（役員）", officer:true},
+  {name:"伊藤", officer:false},
+  {name:"渡辺", officer:false},
+  {name:"山本", officer:false},
+  {name:"中村", officer:false},
+  {name:"小林", officer:false},
+  {name:"加藤", officer:false},
+  {name:"吉田", officer:false},
+  {name:"山田", officer:false},
+  {name:"佐々木", officer:false},
+  {name:"松本", officer:false}
 ];
 
 let participants = [];
@@ -103,7 +103,7 @@ people.forEach((p,i) => {
   const row = document.createElement("label");
   row.className = "person";
   row.innerHTML = `<span>${p.name}</span>
-    <input type="checkbox" checked data-index="${i}">`;
+    <input type="checkbox" data-index="${i}">`;
   members.appendChild(row);
 });
 
@@ -171,4 +171,3 @@ function draw() {
 </script>
 </body>
 </html>
-
